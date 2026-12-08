@@ -1,0 +1,12 @@
+# Compiled executables
+tcp_server
+tcp_client
+test_bank
+
+# Object files
+*.o
+
+# Runtime files
+transaction.log
+transactions.log
+accounts.dat
