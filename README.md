@@ -144,7 +144,7 @@ server initialized the following accounts:
 | --- | ---: |
 | `1` | $1000.00 |
 | `123` | $1000.00 |
-| `1234 | $1000.00 |
+| `1234` | $1000.00 |
 
 Account balances are stored in `accounts.dat` and loaded
 when the server starts. Changes are saved so account 
@@ -222,7 +222,7 @@ calculations.
 
 Account information is stored in:
 
-``text
+```text
 accounts.dat
 ```
 
