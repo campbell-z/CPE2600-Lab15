@@ -1,7 +1,7 @@
 /**********************************************
 * Filename: test_bank.c
 * Description: Bank module functionality test
-* Author: Zach Campbell
+* Authors: Zach Campbell & Emanuel Hernandez
 * Course: CPE2600 Systems Programming
 * Section: 121
 * Lab: 15 - Final Project

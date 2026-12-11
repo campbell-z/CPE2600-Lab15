@@ -2,7 +2,7 @@
 * Filename: bank.h
 * Description: Banking system data structures 
 *               and function declarations
-* Author: Zach Campbell
+* Authors: Zach Campbell & Emanuel Hernandez
 * Course: CPE2600 Systems Programming
 * Section: 121
 * Lab: 15 - Final Project
@@ -25,7 +25,8 @@ typedef enum
 {
     TRANSACTION_BALANCE,
     TRANSACTION_DEPOSIT,
-    TRANSACTION_WITHDRAW
+    TRANSACTION_WITHDRAW,
+    TRANSACTION_CREATE_ACCOUNT
 } TransactionType;
 
 // Individual bank account
@@ -49,6 +50,12 @@ void bank_destroy(Bank *bank);
 
 Account *bank_find_account(Bank *bank, const char *number);
 
+
+int bank_add_account(Bank *bank,
+                     const char *number,
+                    long long balance_cents
+);
+
 int bank_process_transaction(
     Bank *bank,
     const char *account_number,
@@ -57,8 +64,10 @@ int bank_process_transaction(
     long long *resulting_balance
 );
 
+
 int bank_save(Bank *bank);
 int bank_load(Bank *bank);
+
 
 #endif
 

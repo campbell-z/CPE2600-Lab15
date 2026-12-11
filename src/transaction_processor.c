@@ -1,7 +1,7 @@
 /*******************************************************
 * Filename: transaction_processor.c
 * Description: Dedicated banking transaction processor
-* Author: Zach Campbell
+* Authors: Zach Campbell & Emanuel Hernandez
 * Course: CPE2600 Systems Programming
 * Section: 121
 * Lab: 15 - Final Project
@@ -46,8 +46,46 @@ void *transaction_processor(void *arg)
         long long resulting_balance = 0;
         int status;
 
+        // Handle account creation requests
+        if (request.type == TRANSACTION_CREATE_ACCOUNT)
+        {   
+            status = bank_add_account(
+                &bank,
+                request.account_number,
+                request.amount_cents
+            );
+
+            if (status == 0)
+            {
+                resulting_balance = request.amount_cents;
+
+                // Persist newly created account
+                if (bank_save(&bank) != 0)
+                {
+                    fprintf(stderr,
+                            "Warning: Could not save new account\n");
+
+                    status = -1;
+                }
+
+                else
+                {
+                    // Log successful account creation
+                    if (log_transaction(
+                        request.account_number,
+                        "Account creation",
+                        request.amount_cents,
+                        "successful",
+                        resulting_balance) != 0)
+                    {
+                        fprintf(stderr,
+                                "Warning: Could not transcribe log\n");
+                    }
+                }
+            }
+        }
         // Handle withdrawls separtely to identify insuffcient funds
-        if (request.type == TRANSACTION_WITHDRAW)
+        else if (request.type == TRANSACTION_WITHDRAW)
         {
             // Retrieve current balance
             status = bank_process_transaction(

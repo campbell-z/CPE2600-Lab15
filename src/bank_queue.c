@@ -1,7 +1,7 @@
 /*************************************************
 * Filename: bank_queue.c
 * Description: POSIX message queue implementation
-* Author: Zach Campbell
+* Authors: Zach Campbell & Emanuel Hernandez
 * Course: CPE2600 Systems Programming
 * Section: 121
 * Lab: 15 - Final Project

@@ -144,11 +144,23 @@ server initialized the following accounts:
 | --- | ---: |
 | `1` | $1000.00 |
 | `123` | $1000.00 |
-| `1234 | $1000.00 |
+| `1234` | $1000.00 |
 
 Account balances are stored in `accounts.dat` and loaded
 when the server starts. Changes are saved so account 
 balances persist between server executions.
+
+### Account management
+
+The banking application supports creating new accounts
+through the `create` command:
+
+```bash
+create <account_number> <initial_balance>
+```
+
+Account creation is handled by `bank_add_account()` in
+`src/bank.c`.
 
 ## Networking Implementation
 
@@ -222,7 +234,7 @@ calculations.
 
 Account information is stored in:
 
-``text
+```text
 accounts.dat
 ```
 

@@ -2,7 +2,7 @@
 * Filename: bank.c
 * Description: Banking account managemnet
 *               and transaction processing 
-* Author: Zach Campbell
+* Authors: Zach Campbell & Emanuel Hernandez
 * Course: CPE2600 Systems Programming
 * Section: 121
 * Lab: 15 - Final Project
@@ -19,26 +19,35 @@
 #include <limits.h>
 
 // Internal function prototypes
-static int bank_add_account(Bank *bank, const char *number, 
+int bank_add_account(Bank *bank, const char *number, 
                             long long balance_cents);
 
 /*
 * bank_add_account
 * Add an account to the dynamically allocated account array
+* Returns:
+*   0 - Account succesfully added
+*  -1 - Invalid input, duplicate account, maximum reached
+*       or memory allocation failure
 */
-static int bank_add_account(Bank *bank, const char *number, 
+int bank_add_account(Bank *bank, const char *number, 
                             long long balance_cents)
 {
     Account *new_accounts;
+    size_t number_length;
     size_t new_capacity;
 
+    // Validate input
     if (bank == NULL || number == NULL ||
         number[0] == '\0' || balance_cents < 0)
     {
         return -1;
     }
 
-    if (strlen(number) >= ACCOUNT_NUMBER_SIZE ||
+    // Verify account number fits in account structure / array not already at max capacity
+    number_length = strlen(number);
+
+    if (number_length >= ACCOUNT_NUMBER_SIZE ||
         bank->count >= MAX_ACCOUNTS)
     {
         return -1;
@@ -77,8 +86,8 @@ static int bank_add_account(Bank *bank, const char *number,
     }
 
     // Initialize the new account
-    (void)snprintf(bank->accounts[bank->count].number,
-                    ACCOUNT_NUMBER_SIZE, "%s", number);
+   memcpy(bank->accounts[bank->count].number,
+          number, number_length + 1);
     
     bank->accounts[bank->count].balance_cents = balance_cents;
 
@@ -328,6 +337,13 @@ int bank_load(Bank *bank)
     }
 
     if (ferror(file))
+    {
+        perror("Could not close account database");
+        fclose(file);
+        return -1;
+    }
+
+    if (fclose(file) != 0)
     {
         perror("Could not close account database");
         return -1;

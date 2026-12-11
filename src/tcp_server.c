@@ -1,7 +1,7 @@
 /**********************************************
 * Filename: tcp_server2.c
 * Description:TCP Banking Application Server
-* Author: Zach Campbell
+* Authors: Zach Campbell & Emanuel Hernandez
 * Date: 12/5/26
 * Course: CPE2600 Systems Programming
 * Lab: 15 - Final Project
@@ -39,20 +39,23 @@
 // Shared banking database
 Bank bank;
 
+// Arguments passed to each client thread
+typedef struct ClientArgs
+{
+    int socket;
+    struct ClientArgs *next;
+} ClientArgs;
+
 // Client connection management
 static pthread_mutex_t client_mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t client_condition = PTHREAD_COND_INITIALIZER;
 
 static size_t active_clients = 0;
 
+static ClientArgs *client_list = NULL;
+
 // Set when the server receives SIGNINT
 static volatile sig_atomic_t shutdown_requested = 0;
-
-// Arguments passed to each client thread
-typedef struct
-{
-    int socket;
-} ClientArgs;
 
 // Function prototypes
 int server_init(const char *port);
@@ -90,29 +93,43 @@ void handle_signal(int signal_number)
 void *client_thread(void *arg)
 {
     ClientArgs *client = (ClientArgs *)arg;
+    ClientArgs **current;
     int csock = client->socket;
 
-    // Release dynamically allocated thread arguments
-    free(client);
 
     // Process the client's banking requests
     (void)handle_client(csock);
 
-    // Close the client socket
-    close(csock);
-
-    // Update active client count
+    // Remove this client and close its socket
     (void)pthread_mutex_lock(&client_mutex);
+
+    current = &client_list;
+
+    while (*current != NULL && *current != client)
+    {
+        current = &(*current)->next;
+    }
+
+    if (*current == client)
+    {
+        *current = client->next;
+    }
+
+    // Close the socket before decrementing the active count
+    (void)shutdown(csock, SHUT_RDWR);
+    (void)close(csock);
 
     active_clients--;
 
-    // Notify main thread when all clients have disconnected
+    // Notify main thread when all clients have been disconnected
     if (active_clients == 0)
     {
         (void)pthread_cond_signal(&client_condition);
     }
 
     (void)pthread_mutex_unlock(&client_mutex);
+
+    free(client);
 
     return NULL;
 }
@@ -240,28 +257,59 @@ int main(int argc, char *argv[])
 
         client_args->socket = csock;
 
-        // Increment active client count before creating the thread
+        // Add the client to the active connection list
         (void)pthread_mutex_lock(&client_mutex);
+        
+        client_args->next = client_list;
+        client_list = client_args;
+
         active_clients++;
-        (void)pthread_mutex_unlock(&client_mutex);
 
-        // Create a separate thread for this client
-        thread_error = pthread_create(&client_id, NULL, 
-                                        client_thread, client_args);
+        // Create a thread to handle the client
+        thread_error = pthread_create(
+            &client_id,
+            NULL,
+            client_thread,
+            client_args
+        );
 
+        // Handle thread creation failure
         if (thread_error != 0)
         {
-            fprintf(stderr, "Could not create client thread: %s\n",
+            fprintf(stderr, "Failed to create client thread: %s\n",
                     strerror(thread_error));
+            
+            // Remove client from the linked list
+            ClientArgs **current = &client_list;
 
-            (void)pthread_mutex_lock(&client_mutex);
+            while(*current != NULL && *current != client_args)
+            {
+                current = &(*current)->next;
+            }
+
+            if (*current == client_args)
+            {
+                *current = client_args->next;
+            }
+            
+            // Undo the active client count
             active_clients--;
-            (void)pthread_mutex_unlock(&client_mutex);
 
-            free(client_args);
-            close(csock);
+            if (active_clients == 0)
+            {
+                (void)pthread_cond_broadcast(&client_condition);
+            }
+
+           (void)pthread_mutex_unlock(&client_mutex);
+           
+           (void)close(csock);
+           free(client_args);
+
             continue;
         }
+
+        // Release mutex after successful thread creation
+        (void)pthread_mutex_unlock(&client_mutex);
 
         // Detach the thread so its resources are released automatically
         thread_error = pthread_detach(client_id);
@@ -276,13 +324,22 @@ int main(int argc, char *argv[])
         }
     }
     // Close the listening socket
-    close(mysock);
+    (void)close(mysock);
 
     printf("\n Server shutting down...\n");
 
-    // Wait for all active clients to finish
+    // Notify all connected clients to disconnect 
     (void)pthread_mutex_lock(&client_mutex);
 
+    ClientArgs *current = client_list;
+
+    while (current != NULL)
+    {
+        (void)shutdown(current->socket, SHUT_RDWR);
+        current = current->next;
+    }
+
+    // Wait for all client threads to finish
     while (active_clients > 0)
     {
         (void)pthread_cond_wait(&client_condition, &client_mutex);
@@ -668,9 +725,11 @@ int handle_client(int csock)
     char balance_string[64];
 
     char account_number[ACCOUNT_NUMBER_SIZE];
+    char new_account_number[ACCOUNT_NUMBER_SIZE];
     int status;
 
     long long new_balance;
+    char initial_balance_text[64];
 
     // Receieve account number
     status = receive_line(csock, request, sizeof(request));
@@ -739,8 +798,53 @@ int handle_client(int csock)
             return 0;
         }
 
+        else if (sscanf(request, "%14s %31s %63s %c",
+                        action,
+                        new_account_number,
+                        initial_balance_text,
+                        &extra) == 3 &&
+                    strcmp(action, "create") == 0)
+        {
+            long long initial_balance;
+
+            // Validate initial account balance
+            if (parse_amount(initial_balance_text, &initial_balance) != 0)
+            {
+                (void)snprintf(response, sizeof(response),
+                                "ERROR: Invalid initial account balance");
+            }
+
+            else 
+            {
+                // Submit an account creation request
+                status = submit_transaction(
+                    new_account_number,
+                    TRANSACTION_CREATE_ACCOUNT,
+                    initial_balance,
+                    &new_balance
+                );
+
+                // Transaction processor returns 0 on success
+                if (status == 0)
+                {
+                    format_money(new_balance, balance_string,
+                                sizeof(balance_string));
+
+                    (void)snprintf(response, sizeof(response),
+                                    "Account %s created successfully. Initial balance: %s",
+                                    new_account_number, balance_string);
+                }
+
+                else
+                {
+                    (void)snprintf(response, sizeof(response),
+                                    "ERROR: Account creation failed. Account may already exist or account limit reached");
+                }
+            }
+        }
+
         // Balance inquiry
-        if (strcmp(request, "balance") == 0)
+        else if (strcmp(request, "balance") == 0)
         {
             if (submit_transaction(account_number, TRANSACTION_BALANCE, 
                                     0, &new_balance) != 0)
@@ -845,7 +949,7 @@ int handle_client(int csock)
 
         if (send_line(csock, response) < 0)
             {
-                perror("Could not send server repsponse");
+                perror("Could not send server response");
                 return 0;
             }
     }

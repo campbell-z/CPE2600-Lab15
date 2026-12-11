@@ -1,7 +1,7 @@
 /***************************************************************
 * Filename: tcp_client2.c
 * Description: TCP Banking application client
-* Author: Bob Turney
+* Authors: Zach Campbell & Emanuel Hernandez
 * Modified: 12/3/26
 * Course: CPE2600 Systems Programming
 * Lab: 14 - Networking
@@ -108,7 +108,7 @@ int main(int argc, char *argv[])
     while (1)
     {
         if (read_input (
-                "Enter command (withdraw <amount>, deposit <amount>, balance, exit): ",
+                "Enter command (withdraw <amount>, deposit <amount>, balance, create <account_number> <initial_balance>, exit): ",
                 command, sizeof(command)) < 0)
         {
             break;
